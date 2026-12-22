@@ -1,0 +1,780 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "factoryName": {
+      "type": "string",
+      "metadata": {
+        "description": "Existing Data Factory name"
+      }
+    },
+    "selfHostedIntegrationRuntime": {
+      "type": "string",
+      "metadata": {
+        "description": "Existing online self-hosted IR name"
+      }
+    },
+    "sqlServerHost": {
+      "type": "string"
+    },
+    "sqlServerDatabase": {
+      "type": "string"
+    },
+    "sqlServerUser": {
+      "type": "string"
+    },
+    "sqlServerPassword": {
+      "type": "secureString"
+    },
+    "storageDfsUrl": {
+      "type": "string",
+      "metadata": {
+        "description": "https://ACCOUNT.dfs.core.windows.net"
+      }
+    },
+    "fileSystem": {
+      "type": "string",
+      "defaultValue": "migration"
+    },
+    "synapseHost": {
+      "type": "string"
+    },
+    "synapseDatabase": {
+      "type": "string"
+    },
+    "synapseUser": {
+      "type": "string"
+    },
+    "synapsePassword": {
+      "type": "secureString"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.DataFactory/factories/linkedservices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/SqlServerOnPrem')]",
+      "properties": {
+        "type": "SqlServer",
+        "typeProperties": {
+          "server": "[parameters('sqlServerHost')]",
+          "database": "[parameters('sqlServerDatabase')]",
+          "authenticationType": "SQL",
+          "userName": "[parameters('sqlServerUser')]",
+          "encrypt": "mandatory",
+          "trustServerCertificate": false,
+          "password": {
+            "type": "SecureString",
+            "value": "[parameters('sqlServerPassword')]"
+          }
+        },
+        "connectVia": {
+          "referenceName": "[parameters('selfHostedIntegrationRuntime')]",
+          "type": "IntegrationRuntimeReference"
+        }
+      },
+      "dependsOn": []
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedservices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LakeStorage')]",
+      "properties": {
+        "type": "AzureBlobFS",
+        "typeProperties": {
+          "url": "[parameters('storageDfsUrl')]"
+        }
+      },
+      "dependsOn": []
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/linkedservices",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/SynapseWarehouse')]",
+      "properties": {
+        "type": "AzureSqlDW",
+        "typeProperties": {
+          "server": "[parameters('synapseHost')]",
+          "database": "[parameters('synapseDatabase')]",
+          "authenticationType": "SQL",
+          "userName": "[parameters('synapseUser')]",
+          "encrypt": "mandatory",
+          "trustServerCertificate": false,
+          "password": {
+            "type": "SecureString",
+            "value": "[parameters('synapsePassword')]"
+          }
+        }
+      },
+      "dependsOn": []
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/SqlTable')]",
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "SqlServerOnPrem",
+          "type": "LinkedServiceReference"
+        },
+        "parameters": {
+          "table": {
+            "type": "String"
+          }
+        },
+        "type": "SqlServerTable",
+        "schema": [],
+        "typeProperties": {
+          "schema": "dbo",
+          "table": {
+            "value": "@dataset().table",
+            "type": "Expression"
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories/linkedservices', parameters('factoryName'), 'SqlServerOnPrem')]"
+      ]
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LakeCsv')]",
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "LakeStorage",
+          "type": "LinkedServiceReference"
+        },
+        "parameters": {
+          "folder": {
+            "type": "String"
+          },
+          "file": {
+            "type": "String"
+          }
+        },
+        "type": "DelimitedText",
+        "schema": [],
+        "typeProperties": {
+          "location": {
+            "type": "AzureBlobFSLocation",
+            "fileSystem": "[parameters('fileSystem')]",
+            "folderPath": {
+              "value": "@dataset().folder",
+              "type": "Expression"
+            },
+            "fileName": {
+              "value": "@dataset().file",
+              "type": "Expression"
+            }
+          },
+          "columnDelimiter": ",",
+          "rowDelimiter": "\n",
+          "escapeChar": "\"",
+          "quoteChar": "\"",
+          "firstRowAsHeader": true,
+          "encodingName": "utf-8"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories/linkedservices', parameters('factoryName'), 'LakeStorage')]"
+      ]
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/datasets",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/SynapseTable')]",
+      "properties": {
+        "linkedServiceName": {
+          "referenceName": "SynapseWarehouse",
+          "type": "LinkedServiceReference"
+        },
+        "parameters": {
+          "table": {
+            "type": "String"
+          }
+        },
+        "type": "AzureSqlDWTable",
+        "schema": [],
+        "typeProperties": {
+          "schema": "dbo",
+          "table": {
+            "value": "@dataset().table",
+            "type": "Expression"
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories/linkedservices', parameters('factoryName'), 'SynapseWarehouse')]"
+      ]
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/ExportSqlServerToRaw')]",
+      "properties": {
+        "parameters": {
+          "runId": {
+            "type": "String"
+          },
+          "tableMaps": {
+            "type": "Array",
+            "defaultValue": [
+              {
+                "source": "customers",
+                "mappings": [
+                  {
+                    "source": {
+                      "name": "customer_id"
+                    },
+                    "sink": {
+                      "name": "customer_id"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "name"
+                    },
+                    "sink": {
+                      "name": "name"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "region"
+                    },
+                    "sink": {
+                      "name": "region"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "created_date"
+                    },
+                    "sink": {
+                      "name": "created_date"
+                    }
+                  }
+                ]
+              },
+              {
+                "source": "products",
+                "mappings": [
+                  {
+                    "source": {
+                      "name": "product_id"
+                    },
+                    "sink": {
+                      "name": "product_id"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "sku"
+                    },
+                    "sink": {
+                      "name": "sku"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "category"
+                    },
+                    "sink": {
+                      "name": "category"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "list_price"
+                    },
+                    "sink": {
+                      "name": "list_price"
+                    }
+                  }
+                ]
+              },
+              {
+                "source": "orders",
+                "mappings": [
+                  {
+                    "source": {
+                      "name": "order_id"
+                    },
+                    "sink": {
+                      "name": "order_id"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "customer_id"
+                    },
+                    "sink": {
+                      "name": "customer_id"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "order_date"
+                    },
+                    "sink": {
+                      "name": "order_date"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "status"
+                    },
+                    "sink": {
+                      "name": "status"
+                    }
+                  }
+                ]
+              },
+              {
+                "source": "order_lines",
+                "mappings": [
+                  {
+                    "source": {
+                      "name": "order_id"
+                    },
+                    "sink": {
+                      "name": "order_id"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "line_number"
+                    },
+                    "sink": {
+                      "name": "line_number"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "product_id"
+                    },
+                    "sink": {
+                      "name": "product_id"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "quantity"
+                    },
+                    "sink": {
+                      "name": "quantity"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "unit_price"
+                    },
+                    "sink": {
+                      "name": "unit_price"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "activities": [
+          {
+            "name": "EachTable",
+            "type": "ForEach",
+            "dependsOn": [],
+            "userProperties": [],
+            "typeProperties": {
+              "isSequential": true,
+              "items": {
+                "value": "@pipeline().parameters.tableMaps",
+                "type": "Expression"
+              },
+              "activities": [
+                {
+                  "name": "ExportTable",
+                  "type": "Copy",
+                  "dependsOn": [],
+                  "policy": {
+                    "timeout": "0.01:00:00",
+                    "retry": 1,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                  },
+                  "inputs": [
+                    {
+                      "referenceName": "SqlTable",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "table": {
+                          "value": "@item().source",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ],
+                  "outputs": [
+                    {
+                      "referenceName": "LakeCsv",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "folder": {
+                          "value": "@concat('raw/', pipeline().parameters.runId)",
+                          "type": "Expression"
+                        },
+                        "file": {
+                          "value": "@concat(item().source, '.csv')",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ],
+                  "typeProperties": {
+                    "source": {
+                      "type": "SqlServerSource",
+                      "queryTimeout": "02:00:00",
+                      "partitionOption": "None"
+                    },
+                    "sink": {
+                      "type": "DelimitedTextSink",
+                      "storeSettings": {
+                        "type": "AzureBlobFSWriteSettings"
+                      },
+                      "formatSettings": {
+                        "type": "DelimitedTextWriteSettings",
+                        "quoteAllText": true,
+                        "fileExtension": ".csv"
+                      }
+                    },
+                    "enableStaging": false,
+                    "translator": {
+                      "type": "TabularTranslator",
+                      "mappings": {
+                        "value": "@item().mappings",
+                        "type": "Expression"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'SqlTable')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'LakeCsv')]"
+      ]
+    },
+    {
+      "type": "Microsoft.DataFactory/factories/pipelines",
+      "apiVersion": "2018-06-01",
+      "name": "[concat(parameters('factoryName'), '/LoadCleanToSynapse')]",
+      "properties": {
+        "parameters": {
+          "runId": {
+            "type": "String"
+          },
+          "tableMaps": {
+            "type": "Array",
+            "defaultValue": [
+              {
+                "source": "customers",
+                "target": "dim_customer",
+                "mappings": [
+                  {
+                    "source": {
+                      "name": "customer_id",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "customer_id",
+                      "type": "Int32"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "name",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "name",
+                      "type": "String"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "region",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "region",
+                      "type": "String"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "created_date",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "created_date",
+                      "type": "DateTime"
+                    }
+                  }
+                ]
+              },
+              {
+                "source": "products",
+                "target": "dim_product",
+                "mappings": [
+                  {
+                    "source": {
+                      "name": "product_id",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "product_id",
+                      "type": "Int32"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "sku",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "sku",
+                      "type": "String"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "category",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "category",
+                      "type": "String"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "list_price_cents",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "list_price_cents",
+                      "type": "Int64"
+                    }
+                  }
+                ]
+              },
+              {
+                "source": "orders",
+                "target": "dim_order",
+                "mappings": [
+                  {
+                    "source": {
+                      "name": "order_id",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "order_id",
+                      "type": "Int64"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "customer_id",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "customer_id",
+                      "type": "Int32"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "order_date",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "order_date",
+                      "type": "DateTime"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "status",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "status",
+                      "type": "String"
+                    }
+                  }
+                ]
+              },
+              {
+                "source": "order_lines",
+                "target": "fact_order_line",
+                "mappings": [
+                  {
+                    "source": {
+                      "name": "order_id",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "order_id",
+                      "type": "Int64"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "line_number",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "line_number",
+                      "type": "Int32"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "product_id",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "product_id",
+                      "type": "Int32"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "quantity",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "quantity",
+                      "type": "Int32"
+                    }
+                  },
+                  {
+                    "source": {
+                      "name": "unit_price_cents",
+                      "type": "String"
+                    },
+                    "sink": {
+                      "name": "unit_price_cents",
+                      "type": "Int64"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "activities": [
+          {
+            "name": "EachTable",
+            "type": "ForEach",
+            "dependsOn": [],
+            "userProperties": [],
+            "typeProperties": {
+              "isSequential": true,
+              "items": {
+                "value": "@pipeline().parameters.tableMaps",
+                "type": "Expression"
+              },
+              "activities": [
+                {
+                  "name": "LoadCleanTable",
+                  "type": "Copy",
+                  "dependsOn": [],
+                  "policy": {
+                    "timeout": "0.01:00:00",
+                    "retry": 0,
+                    "retryIntervalInSeconds": 30,
+                    "secureOutput": false,
+                    "secureInput": false
+                  },
+                  "inputs": [
+                    {
+                      "referenceName": "LakeCsv",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "folder": {
+                          "value": "@concat('clean/', pipeline().parameters.runId)",
+                          "type": "Expression"
+                        },
+                        "file": {
+                          "value": "@concat(item().source,'.csv')",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ],
+                  "outputs": [
+                    {
+                      "referenceName": "SynapseTable",
+                      "type": "DatasetReference",
+                      "parameters": {
+                        "table": {
+                          "value": "@item().target",
+                          "type": "Expression"
+                        }
+                      }
+                    }
+                  ],
+                  "typeProperties": {
+                    "source": {
+                      "type": "DelimitedTextSource",
+                      "storeSettings": {
+                        "type": "AzureBlobFSReadSettings",
+                        "recursive": false
+                      },
+                      "formatSettings": {
+                        "type": "DelimitedTextReadSettings"
+                      }
+                    },
+                    "sink": {
+                      "type": "SqlDWSink",
+                      "allowCopyCommand": true,
+                      "copyCommandSettings": {
+                        "additionalOptions": {
+                          "DATEFORMAT": "'ymd'",
+                          "MAXERRORS": "0"
+                        }
+                      }
+                    },
+                    "enableStaging": false,
+                    "translator": {
+                      "type": "TabularTranslator",
+                      "mappings": {
+                        "value": "@item().mappings",
+                        "type": "Expression"
+                      },
+                      "typeConversion": true,
+                      "typeConversionSettings": {
+                        "allowDataTruncation": false,
+                        "treatBooleanAsNumber": false,
+                        "dateTimeFormat": "yyyy-MM-dd"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'LakeCsv')]",
+        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'SynapseTable')]"
+      ]
+    }
+  ]
+}

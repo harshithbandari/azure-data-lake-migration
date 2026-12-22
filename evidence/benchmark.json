@@ -1,0 +1,105 @@
+{
+  "platform": "SQLite local simulation; not a Synapse benchmark",
+  "query": "SELECT p.category, c.region, SUM(f.quantity*f.unit_price_cents) AS revenue_cents, COUNT(*) AS lines\nFROM dim_order o JOIN fact_order_line f ON f.order_id=o.order_id\nJOIN dim_product p ON p.product_id=f.product_id JOIN dim_customer c ON c.customer_id=o.customer_id\nWHERE o.order_date >= ? AND o.order_date < ? AND o.status='COMPLETED'\nGROUP BY p.category,c.region ORDER BY p.category,c.region",
+  "parameters": [
+    "2025-06-01",
+    "2025-06-08"
+  ],
+  "repeats": 9,
+  "baseline_ms": [
+    10.9159,
+    9.7426,
+    10.4882,
+    11.079,
+    11.4732,
+    12.1753,
+    11.8865,
+    11.482,
+    10.8706
+  ],
+  "optimized_ms": [
+    2.6801,
+    2.4446,
+    2.4785,
+    1.9678,
+    2.4608,
+    2.0707,
+    2.0999,
+    2.1339,
+    3.9652
+  ],
+  "baseline_median_ms": 11.079,
+  "optimized_median_ms": 2.4446,
+  "reduction_pct": 77.94,
+  "result_equal": true,
+  "result_groups": 16,
+  "baseline_plan": [
+    [
+      13,
+      0,
+      178,
+      "SCAN o"
+    ],
+    [
+      21,
+      0,
+      38,
+      "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)"
+    ],
+    [
+      24,
+      0,
+      51,
+      "SEARCH f USING INDEX sqlite_autoindex_fact_order_line_1 (order_id=?)"
+    ],
+    [
+      29,
+      0,
+      35,
+      "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+    ],
+    [
+      32,
+      0,
+      0,
+      "USE TEMP B-TREE FOR GROUP BY"
+    ]
+  ],
+  "optimized_plan": [
+    [
+      13,
+      0,
+      103,
+      "SEARCH o USING COVERING INDEX idx_orders_status_date (status=? AND order_date>? AND order_date<?)"
+    ],
+    [
+      23,
+      0,
+      38,
+      "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)"
+    ],
+    [
+      26,
+      0,
+      51,
+      "SEARCH f USING INDEX sqlite_autoindex_fact_order_line_1 (order_id=?)"
+    ],
+    [
+      31,
+      0,
+      35,
+      "SEARCH p USING INTEGER PRIMARY KEY (rowid=?)"
+    ],
+    [
+      34,
+      0,
+      0,
+      "USE TEMP B-TREE FOR GROUP BY"
+    ]
+  ],
+  "limitations": [
+    "Warm-cache local SQLite results only",
+    "One selective date/status query",
+    "Timing depends on machine, data size and load; not a cloud performance claim"
+  ]
+}

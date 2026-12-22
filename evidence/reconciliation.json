@@ -1,0 +1,158 @@
+{
+  "customers": {
+    "source_rows": 2000,
+    "raw_rows": 2000,
+    "clean_rows": 2000,
+    "warehouse_rows": 2000,
+    "passed": true,
+    "column_sha256": {
+      "customer_id": "3231ebc45f832a8e6673d9834a8491ea77d0da0225894ef8462492fef3f2f1b7",
+      "name": "ed7957c0de12202ebdc40485f58b1859def1bd781931b4fac7f7eb97bc46ee1c",
+      "region": "cb0cac64e1700c2e361ba252fbae2937983efd5e9cca8dfabf3e8b329dcb22a2",
+      "created_date": "b763948f02cc14b6063d80cc23edf8df541fbf35dcddc6db2ef85a923aaf0acc"
+    },
+    "sample_rows": [
+      {
+        "customer_id": 1,
+        "name": "Customer 00001",
+        "region": "NORTH",
+        "created_date": "2020-03-02"
+      },
+      {
+        "customer_id": 1001,
+        "name": "Customer 01001",
+        "region": "WEST",
+        "created_date": "2020-06-17"
+      },
+      {
+        "customer_id": 2000,
+        "name": "Customer 02000",
+        "region": "EAST",
+        "created_date": "2019-11-01"
+      }
+    ],
+    "comparisons": {
+      "source_to_raw": true,
+      "source_to_clean": true,
+      "source_to_warehouse": true
+    }
+  },
+  "products": {
+    "source_rows": 300,
+    "raw_rows": 300,
+    "clean_rows": 300,
+    "warehouse_rows": 300,
+    "passed": true,
+    "column_sha256": {
+      "product_id": "ca75d6d1eb3c86ebfc1b03bb9dc468039083993d774ad74306e75b603a110cd2",
+      "sku": "2e66bcb855e0618915c5b255cb944ecceab64a2964c7a8f55fe9e39d5b18e8ef",
+      "category": "6a739fdc3f435d6cd758decd720ec5ea24fe723b1f24785e4d920977de1f7a9d",
+      "list_price_cents": "24cfb45e669c5545bc017bd70ef7948c76864c664691a93aeb36f82a5c61be89"
+    },
+    "sample_rows": [
+      {
+        "product_id": 1,
+        "sku": "SKU-0001",
+        "category": "APPAREL",
+        "list_price_cents": 43218
+      },
+      {
+        "product_id": 151,
+        "sku": "SKU-0151",
+        "category": "GROCERY",
+        "list_price_cents": 24564
+      },
+      {
+        "product_id": 300,
+        "sku": "SKU-0300",
+        "category": "GROCERY",
+        "list_price_cents": 30670
+      }
+    ],
+    "comparisons": {
+      "source_to_raw": true,
+      "source_to_clean": true,
+      "source_to_warehouse": true
+    }
+  },
+  "orders": {
+    "source_rows": 80000,
+    "raw_rows": 80000,
+    "clean_rows": 80000,
+    "warehouse_rows": 80000,
+    "passed": true,
+    "column_sha256": {
+      "order_id": "745566cfb68b93d472bb29df56ea25a7f32740cc1b50c3eb5888ff790b539966",
+      "customer_id": "8216144ddb0b3459361cc5e7b14568d4cee347998fa9f764f5e04476b87cd437",
+      "order_date": "49f945e067a8f4f5f7d6229f36fdd8f9b04e0f3b6348c747d895d5d65a2c562d",
+      "status": "32a42d2b1b0e9ab0e2f6562f49447a49f02de4321e42dc0cf017de8ebee8a6c1"
+    },
+    "sample_rows": [
+      {
+        "order_id": 1,
+        "customer_id": 1152,
+        "order_date": "2023-02-21",
+        "status": "COMPLETED"
+      },
+      {
+        "order_id": 40001,
+        "customer_id": 1120,
+        "order_date": "2024-11-17",
+        "status": "COMPLETED"
+      },
+      {
+        "order_id": 80000,
+        "customer_id": 372,
+        "order_date": "2024-09-16",
+        "status": "COMPLETED"
+      }
+    ],
+    "comparisons": {
+      "source_to_raw": true,
+      "source_to_clean": true,
+      "source_to_warehouse": true
+    }
+  },
+  "order_lines": {
+    "source_rows": 200229,
+    "raw_rows": 200229,
+    "clean_rows": 200229,
+    "warehouse_rows": 200229,
+    "passed": true,
+    "column_sha256": {
+      "order_id": "5f0caffa7748e75ceaacd628cc5af465eb6b7ae44bce2cefb252a3ed31693d56",
+      "line_number": "0d0e0e6efd83f6d25d09302083ddb2f508152f1d735c8e7189cb72c40f3b7f95",
+      "product_id": "3e1f0e6e00e4c302cee064407f571c9ad98f7356e37baad2cbda88cc0874239c",
+      "quantity": "e63b5822d8ece0327171b19e57e844468fd03ad4c9d6ecd98a315047477850b3",
+      "unit_price_cents": "7bacc0982d471d3cff2863f8f3081b4d106a0b55036f23f623eebea128ad2482"
+    },
+    "sample_rows": [
+      {
+        "order_id": 1,
+        "line_number": 1,
+        "product_id": 104,
+        "quantity": 3,
+        "unit_price_cents": 107248
+      },
+      {
+        "order_id": 39961,
+        "line_number": 1,
+        "product_id": 57,
+        "quantity": 3,
+        "unit_price_cents": 114524
+      },
+      {
+        "order_id": 80000,
+        "line_number": 2,
+        "product_id": 225,
+        "quantity": 4,
+        "unit_price_cents": 52760
+      }
+    ],
+    "comparisons": {
+      "source_to_raw": true,
+      "source_to_clean": true,
+      "source_to_warehouse": true
+    }
+  }
+}
